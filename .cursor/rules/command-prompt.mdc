@@ -1,0 +1,14 @@
+---
+description: When user says "command", respond with the dev run command
+alwaysApply: true
+---
+
+# Command shortcut
+
+When the user sends exactly the prompt **command** (and nothing else substantive), your response must be only:
+
+```
+cd "c:\Users\hadar\Documents\allocation-app\frontend"; npm.cmd run dev
+```
+
+No other text, explanation, or alternatives unless the user asks for more.

@@ -1,0 +1,12 @@
+Column number,Column name
+1,instructionType
+2,instructionStartDate
+3,allocationMethod
+4,allocationPeriodMonths
+5,mainAccount
+6,instructionEndDate
+7,allocationMonths
+8,dealNumber
+9,customerId
+10,allocationAmount
+11,allocationType

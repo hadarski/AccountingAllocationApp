@@ -1,0 +1,6 @@
+Column number,Column name
+1,dealNumber
+2,customerId
+3,mainAccount
+4,transactionDate
+5,transactionAmount

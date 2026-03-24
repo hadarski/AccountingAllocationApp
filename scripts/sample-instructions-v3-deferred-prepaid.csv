@@ -1,0 +1,9 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2025-01-01,straight-line,12,4000-SUBSCRIPTION-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,4000-RENTAL-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,6,4100-MAINT-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,5000-INSURANCE-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,6,5000-RENT-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,5100-SOFTWARE-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+manual,2025-03-01,straight-line,6,,,,90010,CUST-PRE,3600,INSURANCE-EXPENSE
+manual,2025-04-01,straight-line,12,,,,90011,CUST-DEF,24000,SUBSCRIPTION-REVENUE

@@ -1,0 +1,8 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2025-01-01,straight-line,12,4000-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-02-01,straight-line,6,4100-SERVICE,2025-09-30,"2;3;4;5;6;7;8;9",,,,
+automatic,2025-03-01,straight-line,4,5000-EXPENSE,2025-12-31,"3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-15,straight-line,8,4200-MAINT,,,,,
+manual,2025-04-01,straight-line,3,,,,90001,CUST-901,1500,MAINT
+manual,2025-05-15,straight-line,6,,,,90002,CUST-902,-2400,EXPENSE
+manual,2025-02-10,straight-line,12,,,,90003,CUST-903,5000,REVENUE
