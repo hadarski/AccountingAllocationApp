@@ -1,0 +1,13 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2026-01-01,straight-line,12,4100-MAINTENANCE,2026-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2026-01-01,straight-line,6,4200-TRANSFER,2026-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2025-07-01,straight-line,12,4300-WITHDRAWAL,2026-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2026-02-01,straight-line,8,4400-FX,2026-12-31,"2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2026-01-01,straight-line,12,4500-CREDIT-CARD,,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+manual,2026-01-15,straight-line,6,,,,90001,CUST-901,3600,MAINTENANCE
+manual,2026-03-01,straight-line,4,,,,90002,CUST-902,2200,TRANSFER
+manual,2025-11-01,straight-line,6,,,,90003,CUST-903,4800,WITHDRAWAL
+manual,2026-04-01,straight-line,3,,,,90004,CUST-904,1900,FX
+manual,2026-02-01,straight-line,12,,,,90005,CUST-905,1200,CREDIT-CARD
+manual,2026-06-01,straight-line,6,,,,90006,CUST-906,2750,MAINTENANCE
+manual,2026-05-15,straight-line,4,,,,90007,CUST-907,3100,TRANSFER

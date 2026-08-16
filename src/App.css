@@ -376,6 +376,10 @@ body {
 }
 
 .check-allocation-form input[type="date"],
+.check-allocation-form input[type="month"],
+.check-allocation-form input[type="text"],
+.check-allocation-form input[type="number"],
+.check-allocation-form select,
 .check-allocation-form textarea {
   width: 100%;
   padding: 10px 12px;
@@ -393,10 +397,122 @@ body {
 }
 
 .check-allocation-form input[type="date"]:focus,
+.check-allocation-form input[type="month"]:focus,
+.check-allocation-form input[type="text"]:focus,
+.check-allocation-form input[type="number"]:focus,
+.check-allocation-form select:focus,
 .check-allocation-form textarea:focus {
   outline: none;
   border-color: rgba(99, 102, 241, 0.7);
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.sample-data-note {
+  margin-bottom: 16px;
+}
+
+.filter-hint {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.filter-warning {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(248, 113, 113, 0.12);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  font-size: 13px;
+}
+
+.instruction-insert-form h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.form-row--actions {
+  margin-bottom: 0;
+}
+
+.instruction-insert-form__submit {
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  background: radial-gradient(circle at top left, #1d4ed8, #4f46e5);
+  color: #e5e7eb;
+  box-shadow:
+    0 8px 20px rgba(59, 130, 246, 0.3),
+    0 0 0 1px rgba(129, 140, 248, 0.5);
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
+}
+
+.instruction-insert-form__submit:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 25px rgba(59, 130, 246, 0.35),
+    0 0 0 1px rgba(129, 140, 248, 0.6);
+}
+
+.form-label-with-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.form-label-row .form-label {
+  margin-bottom: 0;
+}
+
+.field-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.field-info-btn:hover,
+.field-info-btn[aria-expanded="true"] {
+  background: rgba(59, 130, 246, 0.35);
+  border-color: rgba(147, 197, 253, 0.7);
+  color: #e5e7eb;
+}
+
+.field-info-banner {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .app-content h3 {

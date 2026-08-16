@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import type { ChangeEvent } from "react";
+import { useState, useMemo, useEffect } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import {
   BarChart,
   Bar,
@@ -15,6 +15,8 @@ import {
   Line,
 } from "recharts";
 import "./App.css";
+import instructionsBankingCsv from "./data/instructions-banking.csv?raw";
+import transactionsBankingCsv from "./data/transactions-banking.csv?raw";
 
 type Tab = "instructions" | "dashboard" | "check" | "data";
 
@@ -45,6 +47,134 @@ type Transaction = {
   transactionAmount: number;
 };
 
+type AllocationSchedule = "straight" | "syd-accelerated" | "syd-reverse";
+
+type InstructionFormState = {
+  instructionType: InstructionType;
+  instructionStartDate: string;
+  allocationMethod: string;
+  allocationPeriodMonths: string;
+  mainAccount: string;
+  instructionEndDate: string;
+  allocationMonths: string;
+  dealNumber: string;
+  customerId: string;
+  allocationAmount: string;
+  allocationType: string;
+};
+
+const EMPTY_INSTRUCTION_FORM: InstructionFormState = {
+  instructionType: "automatic",
+  instructionStartDate: "",
+  allocationMethod: "straight-line",
+  allocationPeriodMonths: "",
+  mainAccount: "",
+  instructionEndDate: "",
+  allocationMonths: "",
+  dealNumber: "",
+  customerId: "",
+  allocationAmount: "",
+  allocationType: "",
+};
+
+function validateInstructionForm(
+  form: InstructionFormState
+): { ok: true; allocation: Allocation } | { ok: false; error: string } {
+  const instructionStartDate = form.instructionStartDate.trim();
+  const allocationMethod = form.allocationMethod.trim();
+  const periodRaw = form.allocationPeriodMonths.trim();
+
+  if (!instructionStartDate) {
+    return { ok: false, error: "Start date is required." };
+  }
+  if (!allocationMethod) {
+    return { ok: false, error: "Allocation method is required." };
+  }
+  if (!parseAllocationMethod(allocationMethod)) {
+    return {
+      ok: false,
+      error: "Allocation method must be straight-line, SYD (accelerated), or SYD (reverse).",
+    };
+  }
+  if (!periodRaw) {
+    return { ok: false, error: "Allocation period (months) is required." };
+  }
+  const allocationPeriodMonths = Number(periodRaw);
+  if (!Number.isInteger(allocationPeriodMonths) || allocationPeriodMonths <= 0) {
+    return {
+      ok: false,
+      error: "Allocation period must be a positive whole number of months.",
+    };
+  }
+
+  if (form.instructionType === "automatic") {
+    const mainAccount = form.mainAccount.trim();
+    if (!mainAccount) {
+      return { ok: false, error: "Main account is required for automatic instructions." };
+    }
+    const instructionEndDate = form.instructionEndDate.trim();
+    if (instructionEndDate) {
+      const start = toYyyyMmDd(instructionStartDate);
+      const end = toYyyyMmDd(instructionEndDate);
+      if (!end) {
+        return { ok: false, error: "Invalid end date format." };
+      }
+      if (start && end < start) {
+        return { ok: false, error: "End date must be on or after start date." };
+      }
+    }
+    return {
+      ok: true,
+      allocation: {
+        instructionType: "automatic",
+        instructionStartDate,
+        allocationMethod,
+        allocationPeriodMonths,
+        mainAccount,
+        instructionEndDate: instructionEndDate || undefined,
+        allocationMonths: form.allocationMonths.trim() || undefined,
+      },
+    };
+  }
+
+  const dealNumber = form.dealNumber.trim();
+  if (!/^9\d{4}$/.test(dealNumber)) {
+    return {
+      ok: false,
+      error: "Manual deal number must be exactly 5 digits and start with 9 (format 9XXXX).",
+    };
+  }
+  const allocationType = form.allocationType.trim();
+  if (!allocationType) {
+    return {
+      ok: false,
+      error: "Recognition category (allocationType) is required for manual instructions.",
+    };
+  }
+  const amountRaw = form.allocationAmount.trim();
+  if (!amountRaw) {
+    return { ok: false, error: "Allocation amount is required for manual instructions." };
+  }
+  const allocationAmount = Number(amountRaw);
+  if (isNaN(allocationAmount)) {
+    return { ok: false, error: "Allocation amount must be a number." };
+  }
+
+  return {
+    ok: true,
+    allocation: {
+      instructionType: "manual",
+      instructionStartDate,
+      allocationMethod,
+      allocationPeriodMonths,
+      dealNumber,
+      customerId: form.customerId.trim() || undefined,
+      allocationAmount,
+      allocationType,
+    },
+  };
+}
+
 type AllocationLine = {
   customerId: string;
   dealNumber: string;
@@ -56,6 +186,9 @@ type AllocationLine = {
   dealDate: string; // Allocation start: automatic = transaction date, manual = instructionStartDate
   allocationEndDate: string; // Start + allocationPeriodMonths
   allocationType: string; // automatic: from mainAccount; manual: from instruction
+  allocationSchedule: AllocationSchedule;
+  /** Number of monthly SYD buckets or straight-line months window */
+  allocationPeriodMonths: number;
 };
 
 /** Format date string for display as dd/mm/yyyy (e.g. 2025-01-15 → 15/01/2025) */
@@ -84,6 +217,152 @@ function toYyyyMmDd(dateStr: string): string {
     return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   }
   return s;
+}
+
+function PeriodDateField({
+  label,
+  valueIso,
+  onCommit,
+}: {
+  label: string;
+  valueIso: string;
+  onCommit: (iso: string) => void;
+}) {
+  return (
+    <label>
+      <span className="form-label">{label}</span>
+      <input
+        type="date"
+        value={valueIso}
+        onChange={(e) => onCommit(e.target.value)}
+      />
+    </label>
+  );
+}
+
+/** First day of month from YYYY-MM (month input value). */
+function yyyyMmToFirstDay(yyyyMm: string): string | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(yyyyMm.trim());
+  if (!m) return null;
+  const month = parseInt(m[2], 10);
+  if (month < 1 || month > 12) return null;
+  return `${m[1]}-${m[2]}-01`;
+}
+
+/** Last day of month from YYYY-MM (month input value). */
+function yyyyMmToLastDay(yyyyMm: string): string | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(yyyyMm.trim());
+  if (!m) return null;
+  const y = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  if (month < 1 || month > 12) return null;
+  const lastDay = new Date(y, month, 0).getDate();
+  return `${y}-${m[2]}-${String(lastDay).padStart(2, "0")}`;
+}
+
+/** Display YYYY-MM as MM/YYYY */
+function formatYyyyMmAsMmYyyy(yyyyMm: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(yyyyMm.trim());
+  if (!m) return yyyyMm;
+  return `${m[2]}/${m[1]}`;
+}
+
+/** Whether a transaction/allocation start date falls in [fromDate, toDate] (inclusive). */
+function transactionStartDateInRange(
+  dateStr: string,
+  fromDate: string | null,
+  toDate: string | null
+): boolean {
+  if (!fromDate && !toDate) return true;
+  const d = toYyyyMmDd(dateStr);
+  if (!d) return false;
+  if (fromDate && d < fromDate) return false;
+  if (toDate && d > toDate) return false;
+  return true;
+}
+
+function MonthYearFilterField({
+  label,
+  valueYyyyMm,
+  onCommit,
+}: {
+  label: string;
+  valueYyyyMm: string;
+  onCommit: (yyyyMm: string) => void;
+}) {
+  return (
+    <label>
+      <span className="form-label">{label}</span>
+      <input
+        type="month"
+        value={valueYyyyMm}
+        onChange={(e) => onCommit(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function DashboardDataFilters({
+  periodStartNorm,
+  periodEndNorm,
+  onPeriodStartChange,
+  onPeriodEndChange,
+  txnStartFilterFrom,
+  txnStartFilterTo,
+  onTxnStartFilterFromChange,
+  onTxnStartFilterToChange,
+  txnStartFilterInvalid,
+}: {
+  periodStartNorm: string;
+  periodEndNorm: string;
+  onPeriodStartChange: (iso: string) => void;
+  onPeriodEndChange: (iso: string) => void;
+  txnStartFilterFrom: string;
+  txnStartFilterTo: string;
+  onTxnStartFilterFromChange: (yyyyMm: string) => void;
+  onTxnStartFilterToChange: (yyyyMm: string) => void;
+  txnStartFilterInvalid: boolean;
+}) {
+  return (
+    <div className="check-allocation-form">
+      <div className="form-row">
+        <PeriodDateField
+          label="Period start"
+          valueIso={periodStartNorm}
+          onCommit={onPeriodStartChange}
+        />
+        <PeriodDateField
+          label="Period end"
+          valueIso={periodEndNorm}
+          onCommit={onPeriodEndChange}
+        />
+      </div>
+      <div className="form-row">
+        <MonthYearFilterField
+          label="From transaction start date (optional, MM/YYYY)"
+          valueYyyyMm={txnStartFilterFrom}
+          onCommit={onTxnStartFilterFromChange}
+        />
+        <MonthYearFilterField
+          label="To transaction start date (optional, MM/YYYY)"
+          valueYyyyMm={txnStartFilterTo}
+          onCommit={onTxnStartFilterToChange}
+        />
+      </div>
+      <p className="muted filter-hint">
+        Optional: include only transactions whose allocation start date (transaction
+        date) falls in the selected month range. For example, 03/2025 to 06/2026
+        includes start dates from 01/03/2025 through 30/06/2026. Leave empty to
+        include all.
+      </p>
+      {txnStartFilterInvalid && (
+        <p className="filter-warning">
+          &quot;From transaction start date&quot; must be on or before &quot;to
+          transaction start date&quot;.
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Days between two yyyy-mm-dd dates (inclusive) */
@@ -170,6 +449,53 @@ function addMonths(dateStr: string, months: number): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/** Parse allocationMethod from CSV: straight-line, or SYD (accelerated | reverse). Monthly SYD uses allocationPeriodMonths as n. */
+function parseAllocationMethod(method: string): AllocationSchedule | null {
+  const m = method.toLowerCase().trim();
+  if (m.includes("straight")) return "straight";
+  if (m.includes("syd")) {
+    if (m.includes("reverse")) return "syd-reverse";
+    if (m.includes("accelerated")) return "syd-accelerated";
+    return "syd-accelerated";
+  }
+  return null;
+}
+
+/**
+ * SYD on a monthly basis: n months from windowStart, each month bucket gets a share of totalAmount.
+ * Overlap with [periodStart, periodEnd] prorates by days within each bucket (same as straight-line period slicing).
+ */
+function allocatedInPeriodSydMonthly(
+  totalAmount: number,
+  windowStart: string,
+  nMonths: number,
+  periodStart: string,
+  periodEnd: string,
+  variant: "accelerated" | "reverse"
+): number {
+  if (nMonths <= 0 || !windowStart) return 0;
+  const sumDigits = (nMonths * (nMonths + 1)) / 2;
+  if (sumDigits <= 0) return 0;
+  let sum = 0;
+  const windowEnd = addMonths(windowStart, nMonths);
+  for (let m = 0; m < nMonths; m++) {
+    const weight = variant === "accelerated" ? nMonths - m : m + 1;
+    const monthAmount = (totalAmount * weight) / sumDigits;
+    const bucketStart = addMonths(windowStart, m);
+    const bucketEnd =
+      m === nMonths - 1
+        ? windowEnd
+        : dateMinusOneDay(addMonths(windowStart, m + 1));
+    const daysInBucket = daysInclusive(bucketStart, bucketEnd);
+    if (daysInBucket <= 0) continue;
+    const ov = overlapDates(periodStart, periodEnd, bucketStart, bucketEnd);
+    if (!ov) continue;
+    const overlapDays = daysInclusive(ov[0], ov[1]);
+    sum += (monthAmount * overlapDays) / daysInBucket;
+  }
+  return sum;
 }
 
 /** Derive allocation type from mainAccount for automatic instructions: everything after the first hyphen (e.g. 4000-SUBSCRIPTION-REVENUE → SUBSCRIPTION-REVENUE). */
@@ -263,8 +589,11 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [transactionsError, setTransactionsError] = useState<string | null>(null);
-  const [periodStart, setPeriodStart] = useState<string>("2025-01-01");
-  const [periodEnd, setPeriodEnd] = useState<string>("2025-12-31");
+  const [periodStart, setPeriodStart] = useState<string>("2026-01-01");
+  const [periodEnd, setPeriodEnd] = useState<string>("2026-12-31");
+  /** Optional allocation start month filter (YYYY-MM from month input), empty = no bound */
+  const [allocStartFilterFrom, setAllocStartFilterFrom] = useState<string>("");
+  const [allocStartFilterTo, setAllocStartFilterTo] = useState<string>("");
   const [selectedAllocationTypes, setSelectedAllocationTypes] = useState<
     string[]
   >([]);
@@ -276,6 +605,41 @@ function App() {
     value: string;
   } | null>(null);
   const [endDateEditError, setEndDateEditError] = useState<string | null>(null);
+  const [instructionForm, setInstructionForm] = useState<InstructionFormState>(
+    EMPTY_INSTRUCTION_FORM
+  );
+  const [instructionFormError, setInstructionFormError] = useState<string | null>(
+    null
+  );
+  const [instructionFormSuccess, setInstructionFormSuccess] = useState<
+    string | null
+  >(null);
+  const [sampleDataNote, setSampleDataNote] = useState<string | null>(null);
+  const [showAllocationMonthsInfo, setShowAllocationMonthsInfo] =
+    useState(false);
+
+  const updateInstructionForm = <K extends keyof InstructionFormState>(
+    key: K,
+    value: InstructionFormState[K]
+  ) => {
+    setInstructionForm((prev) => ({ ...prev, [key]: value }));
+    setInstructionFormError(null);
+    setInstructionFormSuccess(null);
+  };
+
+  const handleAddInstruction = (event: FormEvent) => {
+    event.preventDefault();
+    const result = validateInstructionForm(instructionForm);
+    if (!result.ok) {
+      setInstructionFormError(result.error);
+      setInstructionFormSuccess(null);
+      return;
+    }
+    setAllocations((prev) => [...prev, result.allocation]);
+    setInstructionForm(EMPTY_INSTRUCTION_FORM);
+    setInstructionFormError(null);
+    setInstructionFormSuccess("Instruction added.");
+  };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -672,8 +1036,50 @@ function App() {
     return rows;
   }
 
+  useEffect(() => {
+    try {
+      const parsedInstructions = parseCsv(instructionsBankingCsv);
+      const parsedTransactions = parseTransactionsCsv(transactionsBankingCsv);
+      setAllocations(parsedInstructions);
+      setTransactions(parsedTransactions);
+      setError(null);
+      setTransactionsError(null);
+      setEditingEndDate(null);
+      setEndDateEditError(null);
+      setSampleDataNote(
+        `Banking sample loaded: ${parsedInstructions.length} instructions, ${parsedTransactions.length} transactions (Maintenance, Transfer, Withdrawal, FX, Credit card).`
+      );
+    } catch (e) {
+      console.error("Failed to load banking sample CSV", e);
+      if (e instanceof Error) {
+        setError(`Could not load banking sample: ${e.message}`);
+      } else {
+        setError("Could not load banking sample data.");
+      }
+    }
+  }, []);
+
   const periodStartNorm = toYyyyMmDd(periodStart) || periodStart;
   const periodEndNorm = toYyyyMmDd(periodEnd) || periodEnd;
+
+  const txnStartFilterFromDate = allocStartFilterFrom.trim()
+    ? yyyyMmToFirstDay(allocStartFilterFrom)
+    : null;
+  const txnStartFilterToDate = allocStartFilterTo.trim()
+    ? yyyyMmToLastDay(allocStartFilterTo)
+    : null;
+  const txnStartFilterInvalid =
+    txnStartFilterFromDate !== null &&
+    txnStartFilterToDate !== null &&
+    txnStartFilterFromDate > txnStartFilterToDate;
+
+  const passesTransactionStartDateFilter = (dateStr: string): boolean =>
+    !txnStartFilterInvalid &&
+    transactionStartDateInRange(
+      dateStr,
+      txnStartFilterFromDate,
+      txnStartFilterToDate
+    );
 
   /** Transactions whose date falls in [periodStart, periodEnd] (dates normalized) */
   const transactionsInPeriod = transactions.filter((t) => {
@@ -716,12 +1122,13 @@ function App() {
         const month = getMonthFromDate(t.transactionDate);
         if (!allowedMonths.has(month)) return false;
       }
+      if (!passesTransactionStartDateFilter(t.transactionDate)) return false;
       return true;
     });
   };
 
   // Allocation lines: only instructions that have begun in the period;
-  // allocated amount = proportion of allocation period that falls inside selected period (straight-line).
+  // allocated amount = proportion of allocation period that falls inside selected period (straight-line or monthly SYD).
   // Each deal number can be allocated by one instruction only; manual instructions take precedence.
   const allocationLines: AllocationLine[] = [];
   const dealsAllocatedByManual = new Set<string>();
@@ -730,23 +1137,35 @@ function App() {
   allocations.forEach((inst, index) => {
     if (inst.instructionType !== "manual") return;
     const instructionNumber = index + 1;
-    const isStraight = inst.allocationMethod
-      .toLowerCase()
-      .includes("straight");
-    if (!isStraight) return;
+    const schedule = parseAllocationMethod(inst.allocationMethod);
+    if (!schedule) return;
     if (!manualInstructionEligibleInPeriod(inst)) return;
     if (inst.allocationAmount == null) return;
+    if (!passesTransactionStartDateFilter(inst.instructionStartDate)) return;
 
     const months = inst.allocationPeriodMonths ?? 1;
     const instStart = toYyyyMmDd(inst.instructionStartDate);
     const instEnd = addMonths(instStart, months);
-    const totalAllocDays = daysInclusive(instStart, instEnd);
-    const ov = overlapDates(periodStartNorm, periodEndNorm, instStart, instEnd);
-    const overlapDays = ov ? daysInclusive(ov[0], ov[1]) : 0;
-    const allocated =
-      totalAllocDays > 0
-        ? (inst.allocationAmount * overlapDays) / totalAllocDays
-        : 0;
+    let allocated: number;
+    if (schedule === "straight") {
+      const totalAllocDays = daysInclusive(instStart, instEnd);
+      const ov = overlapDates(periodStartNorm, periodEndNorm, instStart, instEnd);
+      const overlapDays = ov ? daysInclusive(ov[0], ov[1]) : 0;
+      allocated =
+        totalAllocDays > 0
+          ? (inst.allocationAmount * overlapDays) / totalAllocDays
+          : 0;
+    } else {
+      const variant = schedule === "syd-accelerated" ? "accelerated" : "reverse";
+      allocated = allocatedInPeriodSydMonthly(
+        inst.allocationAmount,
+        instStart,
+        months,
+        periodStartNorm,
+        periodEndNorm,
+        variant
+      );
+    }
 
     const dealNum = (inst.dealNumber ?? "").trim();
     if (dealNum) dealsAllocatedByManual.add(dealNum);
@@ -767,8 +1186,10 @@ function App() {
         allocatedAmount: allocated,
         transactionAmount: inst.allocationAmount ?? 0,
         dealDate: inst.instructionStartDate,
-        allocationEndDate: addMonths(instStart, months),
+        allocationEndDate: instEnd,
         allocationType: inst.allocationType ?? "",
+        allocationSchedule: schedule,
+        allocationPeriodMonths: months,
       });
     } else {
       matchingTx.forEach((t) => {
@@ -781,8 +1202,10 @@ function App() {
           allocatedAmount: allocated,
           transactionAmount: t.transactionAmount,
           dealDate: inst.instructionStartDate,
-          allocationEndDate: addMonths(instStart, months),
+          allocationEndDate: instEnd,
           allocationType: inst.allocationType ?? "",
+          allocationSchedule: schedule,
+          allocationPeriodMonths: months,
         });
       });
     }
@@ -792,10 +1215,8 @@ function App() {
   allocations.forEach((inst, index) => {
     if (inst.instructionType !== "automatic") return;
     const instructionNumber = index + 1;
-    const isStraight = inst.allocationMethod
-      .toLowerCase()
-      .includes("straight");
-    if (!isStraight) return;
+    const schedule = parseAllocationMethod(inst.allocationMethod);
+    if (!schedule) return;
     if (!automaticInstructionEligibleForSearch(inst)) return;
 
     const months = inst.allocationPeriodMonths ?? 1;
@@ -806,14 +1227,26 @@ function App() {
     matched.forEach((t) => {
       const txDate = toYyyyMmDd(t.transactionDate);
       const allocEnd = addMonths(txDate, months);
-      const ov = overlapDates(periodStartNorm, periodEndNorm, txDate, allocEnd);
-
-      const totalAllocDays = daysInclusive(txDate, allocEnd);
-      const overlapDays = ov ? daysInclusive(ov[0], ov[1]) : 0;
-      const allocated =
-        totalAllocDays > 0
-          ? (t.transactionAmount * overlapDays) / totalAllocDays
-          : 0;
+      let allocated: number;
+      if (schedule === "straight") {
+        const ov = overlapDates(periodStartNorm, periodEndNorm, txDate, allocEnd);
+        const totalAllocDays = daysInclusive(txDate, allocEnd);
+        const overlapDays = ov ? daysInclusive(ov[0], ov[1]) : 0;
+        allocated =
+          totalAllocDays > 0
+            ? (t.transactionAmount * overlapDays) / totalAllocDays
+            : 0;
+      } else {
+        const variant = schedule === "syd-accelerated" ? "accelerated" : "reverse";
+        allocated = allocatedInPeriodSydMonthly(
+          t.transactionAmount,
+          txDate,
+          months,
+          periodStartNorm,
+          periodEndNorm,
+          variant
+        );
+      }
 
       allocationLines.push({
         customerId: t.customerId,
@@ -826,6 +1259,8 @@ function App() {
         dealDate: t.transactionDate,
         allocationEndDate: allocEnd,
         allocationType: allocationTypeFromMainAccount(inst.mainAccount),
+        allocationSchedule: schedule,
+        allocationPeriodMonths: months,
       });
     });
   });
@@ -883,17 +1318,34 @@ function App() {
       const dealDate = toYyyyMmDd(line.dealDate);
       const allocEnd = toYyyyMmDd(line.allocationEndDate);
       if (!dealDate || !allocEnd) return;
-      const ov = overlapDates(
-        dealDate,
-        allocEnd,
-        intervalStart,
-        intervalEnd
-      );
-      if (!ov) return;
-      const totalDays = daysInclusive(dealDate, allocEnd);
-      const overlapDays = daysInclusive(ov[0], ov[1]);
-      if (totalDays <= 0) return;
-      const allocated = (line.transactionAmount * overlapDays) / totalDays;
+      let allocated: number;
+      if (line.allocationSchedule === "straight") {
+        const ov = overlapDates(
+          dealDate,
+          allocEnd,
+          intervalStart,
+          intervalEnd
+        );
+        if (!ov) return;
+        const totalDays = daysInclusive(dealDate, allocEnd);
+        const overlapDays = daysInclusive(ov[0], ov[1]);
+        if (totalDays <= 0) return;
+        allocated = (line.transactionAmount * overlapDays) / totalDays;
+      } else {
+        const variant =
+          line.allocationSchedule === "syd-accelerated"
+            ? "accelerated"
+            : "reverse";
+        allocated = allocatedInPeriodSydMonthly(
+          line.transactionAmount,
+          dealDate,
+          line.allocationPeriodMonths,
+          intervalStart,
+          intervalEnd,
+          variant
+        );
+        if (allocated === 0) return;
+      }
       if (allocated > 0) income += allocated;
       else expense += Math.abs(allocated);
     });
@@ -998,9 +1450,20 @@ function App() {
             ? daysInclusive(dealDateNorm, endOfPrevious)
             : 0;
         const previousAllocatedForLine =
-          totalAllocDays > 0
-            ? (line.transactionAmount * previousDays) / totalAllocDays
-            : 0;
+          line.allocationSchedule === "straight"
+            ? totalAllocDays > 0
+              ? (line.transactionAmount * previousDays) / totalAllocDays
+              : 0
+            : allocatedInPeriodSydMonthly(
+                line.transactionAmount,
+                dealDateNorm,
+                line.allocationPeriodMonths,
+                dealDateNorm,
+                dayBeforePeriodStart,
+                line.allocationSchedule === "syd-accelerated"
+                  ? "accelerated"
+                  : "reverse"
+              );
         const existing = map.get(key) ?? {
           dealNumber: line.dealNumber,
           customerId: line.customerId,
@@ -1145,6 +1608,9 @@ function App() {
       <main className="app-content">
         {activeTab === "instructions" && (
           <section>
+            {sampleDataNote && (
+              <div className="upload-summary sample-data-note">{sampleDataNote}</div>
+            )}
             <h2>Upload instructions (CSV)</h2>
             <p>
               Upload a CSV file with the following header columns:
@@ -1158,6 +1624,11 @@ function App() {
               <code>allocationType</code> is required):
               <code>dealNumber, customerId, allocationAmount, allocationType</code> (e.g. REVENUE, SERVICE).
               Automatic instructions derive recognition category from <code>mainAccount</code>: text after the first hyphen (e.g. 4000-SUBSCRIPTION-REVENUE → SUBSCRIPTION-REVENUE).
+              {" "}
+              <code>allocationMethod</code>: use <code>straight-line</code>, or monthly SYD:{" "}
+              <code>SYD (accelerated)</code> (weights n…1 per month) or{" "}
+              <code>SYD (reverse)</code> (weights 1…n). <code>allocationPeriodMonths</code> is{" "}
+              <code>n</code> (number of monthly SYD periods).
             </p>
             <p>
               You can export from Excel as CSV and upload the file here. After
@@ -1215,10 +1686,196 @@ function App() {
         {activeTab === "dashboard" && (
           <section>
             <h2>Instructions</h2>
+            <p className="muted">
+              Add instructions below or upload a CSV on the Upload tab.
+            </p>
+
+            <form
+              className="check-allocation-form instruction-insert-form"
+              onSubmit={handleAddInstruction}
+            >
+              <h3>Add instruction</h3>
+              <div className="form-row">
+                <label>
+                  <span className="form-label">Type</span>
+                  <select
+                    value={instructionForm.instructionType}
+                    onChange={(e) =>
+                      updateInstructionForm(
+                        "instructionType",
+                        e.target.value as InstructionType
+                      )
+                    }
+                  >
+                    <option value="automatic">Automatic</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </label>
+                <label>
+                  <span className="form-label">Start date</span>
+                  <input
+                    type="date"
+                    value={instructionForm.instructionStartDate}
+                    onChange={(e) =>
+                      updateInstructionForm("instructionStartDate", e.target.value)
+                    }
+                    required
+                  />
+                </label>
+                <label>
+                  <span className="form-label">Allocation method</span>
+                  <select
+                    value={instructionForm.allocationMethod}
+                    onChange={(e) =>
+                      updateInstructionForm("allocationMethod", e.target.value)
+                    }
+                  >
+                    <option value="straight-line">straight-line</option>
+                    <option value="SYD (accelerated)">SYD (accelerated)</option>
+                    <option value="SYD (reverse)">SYD (reverse)</option>
+                  </select>
+                </label>
+                <label>
+                  <span className="form-label">Period (months)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={instructionForm.allocationPeriodMonths}
+                    onChange={(e) =>
+                      updateInstructionForm("allocationPeriodMonths", e.target.value)
+                    }
+                    required
+                  />
+                </label>
+              </div>
+
+              {instructionForm.instructionType === "automatic" ? (
+                <div className="form-row">
+                  <label>
+                    <span className="form-label">Main account</span>
+                    <input
+                      type="text"
+                      value={instructionForm.mainAccount}
+                      onChange={(e) =>
+                        updateInstructionForm("mainAccount", e.target.value)
+                      }
+                      placeholder="e.g. 4000-REVENUE"
+                    />
+                  </label>
+                  <label>
+                    <span className="form-label">End date (optional)</span>
+                    <input
+                      type="date"
+                      value={instructionForm.instructionEndDate}
+                      onChange={(e) =>
+                        updateInstructionForm("instructionEndDate", e.target.value)
+                      }
+                    />
+                  </label>
+                  <label className="form-label-with-info">
+                    <span className="form-label-row">
+                      <span className="form-label">Allocation months (optional)</span>
+                      <button
+                        type="button"
+                        className="field-info-btn"
+                        onClick={() =>
+                          setShowAllocationMonthsInfo((open) => !open)
+                        }
+                        aria-expanded={showAllocationMonthsInfo}
+                        aria-controls="allocation-months-info"
+                        aria-label="About allocation months"
+                        title="About allocation months"
+                      >
+                        i
+                      </button>
+                    </span>
+                    <input
+                      type="text"
+                      value={instructionForm.allocationMonths}
+                      onChange={(e) =>
+                        updateInstructionForm("allocationMonths", e.target.value)
+                      }
+                      placeholder="e.g. 1;2;3;4;5;6"
+                    />
+                    {showAllocationMonthsInfo && (
+                      <div
+                        id="allocation-months-info"
+                        className="field-info-banner"
+                        role="note"
+                      >
+                        If you leave this field empty, this instruction will apply
+                        every month.
+                      </div>
+                    )}
+                  </label>
+                </div>
+              ) : (
+                <div className="form-row">
+                  <label>
+                    <span className="form-label">Deal number</span>
+                    <input
+                      type="text"
+                      value={instructionForm.dealNumber}
+                      onChange={(e) =>
+                        updateInstructionForm("dealNumber", e.target.value)
+                      }
+                      placeholder="9XXXX"
+                    />
+                  </label>
+                  <label>
+                    <span className="form-label">Customer ID</span>
+                    <input
+                      type="text"
+                      value={instructionForm.customerId}
+                      onChange={(e) =>
+                        updateInstructionForm("customerId", e.target.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span className="form-label">Allocation amount</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={instructionForm.allocationAmount}
+                      onChange={(e) =>
+                        updateInstructionForm("allocationAmount", e.target.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span className="form-label">Recognition category</span>
+                    <input
+                      type="text"
+                      value={instructionForm.allocationType}
+                      onChange={(e) =>
+                        updateInstructionForm("allocationType", e.target.value)
+                      }
+                      placeholder="e.g. REVENUE, SERVICE"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="form-row form-row--actions">
+                <button type="submit" className="instruction-insert-form__submit">
+                  Add instruction
+                </button>
+              </div>
+
+              {instructionFormError && (
+                <div className="error-banner">{instructionFormError}</div>
+              )}
+              {instructionFormSuccess && (
+                <div className="upload-summary">{instructionFormSuccess}</div>
+              )}
+            </form>
+
             {allocations.length === 0 ? (
               <p>
-                No data loaded yet. Go to the Upload tab and upload a CSV
-                file with allocations.
+                No instructions yet. Add one above or upload a CSV on the Upload
+                tab.
               </p>
             ) : (
               <div className="table-wrapper">
@@ -1394,26 +2051,17 @@ function App() {
               according to the instruction.
             </p>
 
-            <div className="check-allocation-form">
-              <div className="form-row">
-                <label>
-                  <span className="form-label">Period start</span>
-                  <input
-                    type="date"
-                    value={periodStart}
-                    onChange={(e) => setPeriodStart(e.target.value)}
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Period end</span>
-                  <input
-                    type="date"
-                    value={periodEnd}
-                    onChange={(e) => setPeriodEnd(e.target.value)}
-                  />
-                </label>
-              </div>
-            </div>
+            <DashboardDataFilters
+              periodStartNorm={periodStartNorm}
+              periodEndNorm={periodEndNorm}
+              onPeriodStartChange={setPeriodStart}
+              onPeriodEndChange={setPeriodEnd}
+              txnStartFilterFrom={allocStartFilterFrom}
+              txnStartFilterTo={allocStartFilterTo}
+              onTxnStartFilterFromChange={setAllocStartFilterFrom}
+              onTxnStartFilterToChange={setAllocStartFilterTo}
+              txnStartFilterInvalid={txnStartFilterInvalid}
+            />
 
             {transactions.length === 0 || allocationsByCustomer.length === 0 ? (
               <p className="muted">
@@ -1454,6 +2102,7 @@ function App() {
                   <div className="kpi-card kpi-card--expense">
                     <span className="kpi-label">Expense recognition</span>
                     <span className="kpi-value">
+                      −
                       {Math.abs(periodExpenseRecognition).toLocaleString(
                         undefined,
                         {
@@ -1799,26 +2448,17 @@ function App() {
               All deals with allocation in the selected period. Use the period
               filter below to change the range.
             </p>
-            <div className="check-allocation-form">
-              <div className="form-row">
-                <label>
-                  <span className="form-label">Period start</span>
-                  <input
-                    type="date"
-                    value={periodStart}
-                    onChange={(e) => setPeriodStart(e.target.value)}
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Period end</span>
-                  <input
-                    type="date"
-                    value={periodEnd}
-                    onChange={(e) => setPeriodEnd(e.target.value)}
-                  />
-                </label>
-              </div>
-            </div>
+            <DashboardDataFilters
+              periodStartNorm={periodStartNorm}
+              periodEndNorm={periodEndNorm}
+              onPeriodStartChange={setPeriodStart}
+              onPeriodEndChange={setPeriodEnd}
+              txnStartFilterFrom={allocStartFilterFrom}
+              txnStartFilterTo={allocStartFilterTo}
+              onTxnStartFilterFromChange={setAllocStartFilterFrom}
+              onTxnStartFilterToChange={setAllocStartFilterTo}
+              txnStartFilterInvalid={txnStartFilterInvalid}
+            />
             {transactions.length === 0 || allocationsByCustomer.length === 0 ? (
               <p className="muted">
                 Upload allocations and transactions in the Upload tab first.
@@ -1826,7 +2466,24 @@ function App() {
             ) : (
               <>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
-                  <h3 style={{ margin: 0 }}>Deals in period ({periodStart} to {periodEnd})</h3>
+                  <h3 style={{ margin: 0 }}>
+                    Deals in period ({formatDateDdMmYyyy(periodStartNorm)} to{" "}
+                    {formatDateDdMmYyyy(periodEndNorm)}
+                    {(allocStartFilterFrom || allocStartFilterTo) &&
+                      !txnStartFilterInvalid && (
+                        <>
+                          , transaction start date{" "}
+                          {allocStartFilterFrom
+                            ? formatYyyyMmAsMmYyyy(allocStartFilterFrom)
+                            : "…"}
+                          {" – "}
+                          {allocStartFilterTo
+                            ? formatYyyyMmAsMmYyyy(allocStartFilterTo)
+                            : "…"}
+                        </>
+                      )}
+                    )
+                  </h3>
                   <button
                     type="button"
                     className="export-csv-button"

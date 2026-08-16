@@ -142,12 +142,27 @@ A transaction matches an automatic instruction when all are true:
 - Transaction month is included in `allocationMonths` (if provided).
   - Empty or missing `allocationMonths` means all months.
 
-## 6.5 Allocation Formula
+## 6.5 Allocation methods and formulas
 
-For both manual and automatic straight-line allocation:
+### `allocationMethod` values
+
+- **straight-line** — Recognized amount is proportional to **days** (see below).
+- **SYD (accelerated)** — Monthly sum-of-the-years’-digits: `allocationPeriodMonths` = **n** buckets; weights **n, n−1, …, 1**; each bucket’s monetary share overlaps the reporting period with **day-level** proration. Last month ends on the same calendar date as straight-line (`start + n` months).
+- **SYD (reverse)** — Same structure as accelerated with weights **1, 2, …, n**.
+
+Matching is case-insensitive. The text **reverse** vs **accelerated** selects the variant; **SYD** alone defaults to accelerated. Unknown methods skip that instruction row.
+
+### Straight-line
+
 - Compute total allocation days across allocation window.
 - Compute overlap days with selected reporting period.
 - Recognized amount = `sourceAmount * overlapDays / totalDays`.
+
+### Monthly SYD
+
+- Denominator: `n(n+1)/2`.
+- Bucket `m` (0-based month index) receives `sourceAmount * weight_m / denominator` where `weight_m` is `(n-m)` (accelerated) or `(m+1)` (reverse).
+- For each bucket, overlap with `[periodStart, periodEnd]` is computed in days; that bucket’s contribution is scaled by `overlapDays / daysInBucket`.
 
 Where `sourceAmount` is:
 - Manual: `allocationAmount` from instruction.

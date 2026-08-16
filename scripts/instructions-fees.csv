@@ -1,0 +1,11 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2025-01-01,straight-line,12,4100-TRANSACTION-FEE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2025-01-01,straight-line,6,4200-SERVICE-FEE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2025-02-01,straight-line,8,4300-PROCESSING-FEE,2025-12-31,"2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2025-01-01,straight-line,12,4400-COMMISSION-FEE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,
+automatic,2025-03-01,straight-line,4,4500-MAINTENANCE-FEE,2025-12-31,"3;4;5;6;7;8;9;10;11;12",,,
+manual,2025-01-15,straight-line,6,,,,90001,CUST-901,2500,TRANSACTION-FEE
+manual,2025-02-01,straight-line,6,,,,90002,CUST-902,1800,SERVICE-FEE
+manual,2025-03-01,straight-line,4,,,,90003,CUST-903,3200,PROCESSING-FEE
+manual,2025-04-01,straight-line,3,,,,90004,CUST-904,1500,COMMISSION-FEE
+manual,2025-05-01,straight-line,6,,,,90005,CUST-905,900,MAINTENANCE-FEE

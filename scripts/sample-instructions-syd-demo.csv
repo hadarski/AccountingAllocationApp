@@ -1,0 +1,3 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2025-01-01,SYD (accelerated),4,4000-DEMO-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+manual,2025-01-01,SYD (reverse),4,,,,90001,CUST-DEMO,4000,DEMO-REVENUE

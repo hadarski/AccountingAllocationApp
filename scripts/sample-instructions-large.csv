@@ -1,0 +1,37 @@
+instructionType,instructionStartDate,allocationMethod,allocationPeriodMonths,mainAccount,instructionEndDate,allocationMonths,dealNumber,customerId,allocationAmount,allocationType
+automatic,2025-01-01,straight-line,12,4000-SUBSCRIPTION-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,4000-RENTAL-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-02-01,straight-line,9,4100-SERVICE-FEE,2025-12-31,"2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-15,straight-line,6,4200-MAINT-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,4000-LICENSE-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,18,4000-CONSULTING-REVENUE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-03-01,straight-line,12,4000-SUPPORT-REVENUE,2025-12-31,"3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,5000-INSURANCE-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,6,5000-RENT-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-03-01,straight-line,10,5100-SOFTWARE-EXPENSE,2025-12-31,"3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,5200-LEGAL-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-04-01,straight-line,8,5300-MARKETING-EXPENSE,2025-12-31,"4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,straight-line,12,5400-UTILITIES-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,SYD (accelerated),6,5500-BONUS-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,SYD (reverse),4,5600-TRAINING-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-02-01,SYD (accelerated),4,5700-LEASE-EXPENSE,2025-12-31,"2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-01-01,SYD (accelerated),12,5800-DEFERRED-EXPENSE,2025-12-31,"1;2;3;4;5;6;7;8;9;10;11;12",,,,
+automatic,2025-06-01,SYD (reverse),6,5900-PROJECT-EXPENSE,2025-12-31,"6;7;8;9;10;11;12",,,,
+manual,2025-03-01,straight-line,6,,,,90001,CUST-M01,12000,SUBSCRIPTION-REVENUE
+manual,2025-01-10,straight-line,12,,,,90002,CUST-M02,24000,RENTAL-REVENUE
+manual,2025-02-15,straight-line,6,,,,90003,CUST-M03,8500,SERVICE-FEE
+manual,2025-04-01,straight-line,4,,,,90004,CUST-M04,4800,MAINT-REVENUE
+manual,2025-01-20,straight-line,12,,,,90005,CUST-M05,-7200,INSURANCE-EXPENSE
+manual,2025-05-01,straight-line,6,,,,90006,CUST-M06,-10800,RENT-EXPENSE
+manual,2025-06-01,straight-line,12,,,,90007,CUST-M07,-9600,SOFTWARE-EXPENSE
+manual,2025-02-01,straight-line,8,,,,90008,CUST-M08,-4000,LEGAL-EXPENSE
+manual,2025-07-01,straight-line,12,,,,90009,CUST-M09,-15000,MARKETING-EXPENSE
+manual,2025-01-05,straight-line,12,,,,90010,CUST-M10,18000,LICENSE-REVENUE
+manual,2025-04-01,straight-line,9,,,,90011,CUST-M11,22000,CONSULTING-REVENUE
+manual,2025-02-01,SYD (accelerated),4,,,,90012,CUST-M12,-16000,BONUS-EXPENSE
+manual,2025-03-10,straight-line,6,,,,90013,CUST-M13,9500,SUPPORT-REVENUE
+manual,2025-01-12,straight-line,12,,,,90014,CUST-M14,-4200,UTILITIES-EXPENSE
+manual,2025-05-15,SYD (reverse),5,,,,90015,CUST-M15,-8800,TRAINING-EXPENSE
+manual,2025-08-01,straight-line,6,,,,90016,CUST-M16,6400,MAINT-REVENUE
+manual,2025-01-08,straight-line,24,,,,90017,CUST-M17,50000,CONSULTING-REVENUE
+manual,2025-09-01,straight-line,4,,,,90018,CUST-M18,-12000,PROJECT-EXPENSE
