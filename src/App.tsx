@@ -54,12 +54,29 @@ type InstructionFormState = {
   allocationPeriodMonths: string;
   mainAccount: string;
   instructionEndDate: string;
-  allocationMonths: string;
+  allocationMonthsList: number[];
   dealNumber: string;
   customerId: string;
   allocationAmount: string;
   allocationType: string;
 };
+
+const ALL_MONTHS_LIST = [
+  { num: 1, label: "January" },
+  { num: 2, label: "February" },
+  { num: 3, label: "March" },
+  { num: 4, label: "April" },
+  { num: 5, label: "May" },
+  { num: 6, label: "June" },
+  { num: 7, label: "July" },
+  { num: 8, label: "August" },
+  { num: 9, label: "September" },
+  { num: 10, label: "October" },
+  { num: 11, label: "November" },
+  { num: 12, label: "December" },
+];
+
+const DEFAULT_SELECTED_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 const EMPTY_INSTRUCTION_FORM: InstructionFormState = {
   instructionType: "automatic",
@@ -68,7 +85,7 @@ const EMPTY_INSTRUCTION_FORM: InstructionFormState = {
   allocationPeriodMonths: "",
   mainAccount: "",
   instructionEndDate: "",
-  allocationMonths: "",
+  allocationMonthsList: [...DEFAULT_SELECTED_MONTHS],
   dealNumber: "",
   customerId: "",
   allocationAmount: "",
@@ -314,7 +331,11 @@ const INITIAL_TRANSACTIONS: Transaction[] = [
 ];
 
 function validateInstructionForm(
-  form: InstructionFormState
+  form: InstructionFormState,
+  allowedMainAccounts: string[],
+  allowedCustomerIds: string[],
+  allowedCategories: string[],
+  existingDealNumbers: Set<string>
 ): { ok: true; allocation: Allocation } | { ok: false; error: string } {
   const instructionStartDate = form.instructionStartDate.trim();
   const allocationMethod = form.allocationMethod.trim();
@@ -346,10 +367,19 @@ function validateInstructionForm(
 
   if (form.instructionType === "automatic") {
     const mainAccount = form.mainAccount.trim();
-    if (!mainAccount) {
+    if (!mainAccount || !allowedMainAccounts.includes(mainAccount)) {
       return {
         ok: false,
-        error: "Main account is required for automatic instructions.",
+        error: "Please select a valid Main Account from the existing Data list.",
+      };
+    }
+    const sortedMonths = [...new Set(form.allocationMonthsList)]
+      .filter((m) => m >= 1 && m <= 12)
+      .sort((a, b) => a - b);
+    if (sortedMonths.length === 0) {
+      return {
+        ok: false,
+        error: "Please select at least one allocation month.",
       };
     }
     const instructionEndDate = form.instructionEndDate.trim();
@@ -366,6 +396,9 @@ function validateInstructionForm(
         };
       }
     }
+    const allocationMonthsStr =
+      sortedMonths.length === 12 ? undefined : sortedMonths.join(";");
+
     return {
       ok: true,
       allocation: {
@@ -375,7 +408,7 @@ function validateInstructionForm(
         allocationPeriodMonths,
         mainAccount,
         instructionEndDate: instructionEndDate || undefined,
-        allocationMonths: form.allocationMonths.trim() || undefined,
+        allocationMonths: allocationMonthsStr,
       },
     };
   }
@@ -388,12 +421,25 @@ function validateInstructionForm(
         "Manual deal number must be exactly 5 digits and start with 9 (format 9XXXX).",
     };
   }
+  if (existingDealNumbers.has(dealNumber)) {
+    return {
+      ok: false,
+      error: `Deal number ${dealNumber} already exists in Data. Please enter a unique deal number.`,
+    };
+  }
+  const customerId = form.customerId.trim();
+  if (!customerId || !allowedCustomerIds.includes(customerId)) {
+    return {
+      ok: false,
+      error: "Please select a valid Customer ID from the existing Data list.",
+    };
+  }
   const allocationType = form.allocationType.trim();
-  if (!allocationType) {
+  if (!allocationType || !allowedCategories.includes(allocationType)) {
     return {
       ok: false,
       error:
-        "Recognition category (allocationType) is required for manual instructions.",
+        "Please select a valid Recognition category from the existing Data list.",
     };
   }
   const amountRaw = form.allocationAmount.trim();
@@ -416,7 +462,7 @@ function validateInstructionForm(
       allocationMethod,
       allocationPeriodMonths,
       dealNumber,
-      customerId: form.customerId.trim() || undefined,
+      customerId,
       allocationAmount,
       allocationType,
     },
@@ -839,6 +885,56 @@ function App() {
   const [showAllocationMonthsInfo, setShowAllocationMonthsInfo] =
     useState(false);
 
+  // Closed lists derived strictly from Data (transactions)
+  const availableMainAccounts = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          transactions
+            .map((t) => (t.mainAccount ?? "").trim())
+            .filter((v) => v.length > 0)
+        )
+      ).sort(),
+    [transactions]
+  );
+
+  const availableCustomerIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          transactions
+            .map((t) => (t.customerId ?? "").trim())
+            .filter((v) => v.length > 0)
+        )
+      ).sort(),
+    [transactions]
+  );
+
+  const availableRecognitionCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          transactions
+            .map((t) => allocationTypeFromMainAccount(t.mainAccount))
+            .filter((v) => v.length > 0)
+        )
+      ).sort(),
+    [transactions]
+  );
+
+  const existingDealNumbers = useMemo(() => {
+    const set = new Set<string>();
+    transactions.forEach((t) => {
+      const d = (t.dealNumber ?? "").trim();
+      if (d) set.add(d);
+    });
+    allocations.forEach((a) => {
+      const d = (a.dealNumber ?? "").trim();
+      if (d) set.add(d);
+    });
+    return set;
+  }, [transactions, allocations]);
+
   const updateInstructionForm = <K extends keyof InstructionFormState>(
     key: K,
     value: InstructionFormState[K]
@@ -848,16 +944,37 @@ function App() {
     setInstructionFormSuccess(null);
   };
 
+  const toggleFormAllocationMonth = (monthNum: number) => {
+    setInstructionForm((prev) => {
+      const exists = prev.allocationMonthsList.includes(monthNum);
+      const nextList = exists
+        ? prev.allocationMonthsList.filter((m) => m !== monthNum)
+        : [...prev.allocationMonthsList, monthNum].sort((a, b) => a - b);
+      return { ...prev, allocationMonthsList: nextList };
+    });
+    setInstructionFormError(null);
+    setInstructionFormSuccess(null);
+  };
+
   const handleAddInstruction = (event: FormEvent) => {
     event.preventDefault();
-    const result = validateInstructionForm(instructionForm);
+    const result = validateInstructionForm(
+      instructionForm,
+      availableMainAccounts,
+      availableCustomerIds,
+      availableRecognitionCategories,
+      existingDealNumbers
+    );
     if (!result.ok) {
       setInstructionFormError(result.error);
       setInstructionFormSuccess(null);
       return;
     }
     setAllocations((prev) => [...prev, result.allocation]);
-    setInstructionForm(EMPTY_INSTRUCTION_FORM);
+    setInstructionForm({
+      ...EMPTY_INSTRUCTION_FORM,
+      allocationMonthsList: [...DEFAULT_SELECTED_MONTHS],
+    });
     setInstructionFormError(null);
     setInstructionFormSuccess("Instruction added.");
   };
@@ -1970,67 +2087,107 @@ function App() {
               </div>
 
               {instructionForm.instructionType === "automatic" ? (
-                <div className="form-row">
-                  <label>
-                    <span className="form-label">Main account</span>
-                    <input
-                      type="text"
-                      value={instructionForm.mainAccount}
-                      onChange={(e) =>
-                        updateInstructionForm("mainAccount", e.target.value)
-                      }
-                      placeholder="e.g. 4100-SAAS-SUBSCRIPTIONS"
-                    />
-                  </label>
-                  <label>
-                    <span className="form-label">End date (optional)</span>
-                    <input
-                      type="date"
-                      value={instructionForm.instructionEndDate}
-                      onChange={(e) =>
-                        updateInstructionForm("instructionEndDate", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label className="form-label-with-info">
-                    <span className="form-label-row">
-                      <span className="form-label">
-                        Allocation months (optional)
-                      </span>
-                      <button
-                        type="button"
-                        className="field-info-btn"
-                        onClick={() =>
-                          setShowAllocationMonthsInfo((open) => !open)
+                <>
+                  <div className="form-row">
+                    <label>
+                      <span className="form-label">Main account</span>
+                      <select
+                        value={instructionForm.mainAccount}
+                        onChange={(e) =>
+                          updateInstructionForm("mainAccount", e.target.value)
                         }
-                        aria-expanded={showAllocationMonthsInfo}
-                        aria-controls="allocation-months-info"
-                        aria-label="About allocation months"
-                        title="About allocation months"
+                        required
                       >
-                        i
-                      </button>
-                    </span>
-                    <input
-                      type="text"
-                      value={instructionForm.allocationMonths}
-                      onChange={(e) =>
-                        updateInstructionForm("allocationMonths", e.target.value)
-                      }
-                      placeholder="e.g. 1;2;3;4;5;6"
-                    />
-                    {showAllocationMonthsInfo && (
+                        <option value="">-- Select Main Account --</option>
+                        {availableMainAccounts.map((acc) => (
+                          <option key={acc} value={acc}>
+                            {acc}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span className="form-label">End date (optional)</span>
+                      <input
+                        type="date"
+                        value={instructionForm.instructionEndDate}
+                        onChange={(e) =>
+                          updateInstructionForm(
+                            "instructionEndDate",
+                            e.target.value
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="form-row">
+                    <div
+                      className="form-label-with-info"
+                      style={{ width: "100%" }}
+                    >
+                      <span className="form-label-row">
+                        <span className="form-label">Allocation months</span>
+                        <button
+                          type="button"
+                          className="field-info-btn"
+                          onClick={() =>
+                            setShowAllocationMonthsInfo((open) => !open)
+                          }
+                          aria-expanded={showAllocationMonthsInfo}
+                          aria-controls="allocation-months-info"
+                          aria-label="About allocation months"
+                          title="About allocation months"
+                        >
+                          i
+                        </button>
+                      </span>
                       <div
-                        id="allocation-months-info"
-                        className="field-info-banner"
-                        role="note"
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns:
+                            "repeat(auto-fill, minmax(120px, 1fr))",
+                          gap: "8px",
+                          marginTop: "6px",
+                        }}
                       >
-                        If you leave this field empty, this instruction will apply
-                        every month.
+                        {ALL_MONTHS_LIST.map(({ num, label }) => {
+                          const checked =
+                            instructionForm.allocationMonthsList.includes(num);
+                          return (
+                            <label
+                              key={num}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                cursor: "pointer",
+                                fontSize: "0.9rem",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleFormAllocationMonth(num)}
+                              />
+                              <span>{label}</span>
+                            </label>
+                          );
+                        })}
                       </div>
-                    )}
-                  </label>
-                </div>
+                      {showAllocationMonthsInfo && (
+                        <div
+                          id="allocation-months-info"
+                          className="field-info-banner"
+                          role="note"
+                        >
+                          All 12 months are selected by default. Uncheck any
+                          months in which allocation should not apply.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
               ) : (
                 <div className="form-row">
                   <label>
@@ -2041,19 +2198,26 @@ function App() {
                       onChange={(e) =>
                         updateInstructionForm("dealNumber", e.target.value)
                       }
-                      placeholder="9XXXX"
+                      placeholder="9XXXX (must not exist in Data)"
+                      required
                     />
                   </label>
                   <label>
                     <span className="form-label">Customer ID</span>
-                    <input
-                      type="text"
+                    <select
                       value={instructionForm.customerId}
                       onChange={(e) =>
                         updateInstructionForm("customerId", e.target.value)
                       }
-                      placeholder="e.g. SAAS-109"
-                    />
+                      required
+                    >
+                      <option value="">-- Select Customer ID --</option>
+                      {availableCustomerIds.map((cid) => (
+                        <option key={cid} value={cid}>
+                          {cid}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label>
                     <span className="form-label">Allocation amount</span>
@@ -2064,18 +2228,25 @@ function App() {
                       onChange={(e) =>
                         updateInstructionForm("allocationAmount", e.target.value)
                       }
+                      required
                     />
                   </label>
                   <label>
                     <span className="form-label">Recognition category</span>
-                    <input
-                      type="text"
+                    <select
                       value={instructionForm.allocationType}
                       onChange={(e) =>
                         updateInstructionForm("allocationType", e.target.value)
                       }
-                      placeholder="e.g. SAAS-SUBSCRIPTIONS"
-                    />
+                      required
+                    >
+                      <option value="">-- Select Recognition Category --</option>
+                      {availableRecognitionCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
               )}
