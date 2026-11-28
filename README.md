@@ -1,73 +1,28 @@
-# React + TypeScript + Vite
-# Written and desinged by Hadar 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# Accounting Allocation App
 
-Currently, two official plugins are available:
+**Live Demo:** [https://accounting-allocation-app.vercel.app/](https://accounting-allocation-app.vercel.app/)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+An interactive web application built with **React**, **TypeScript**, and **Vite** for modeling, validating, and analyzing accounting revenue and expense allocations across time periods, allocation schedules, and recognition categories. All project documentation is maintained directly in Markdown without external office documents.
 
-## React Compiler
+## Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Three-Tab Interface**:
+  - **Dashboard**: Tracks net recognition, income vs. expense recognition, period-over-period trends across month-end intervals, category mix filtering, and top influencing customers.
+  - **Instructions**: Supports adding **Automatic** and **Manual** allocation instructions, editing end dates on active automatic rules, and restoring default instructions.
+  - **Data**: Displays deals with allocations in the selected period, supports column sorting, and exports results to CSV.
+- **Cross-Industry Sample Dataset**: Uses hard-coded sample transactions and instructions spanning `SaaS`, `Retail`, `Manufacturing`, `Healthcare`, `Advisory`, and `Hospitality`.
+- **Allocation Schedules**: Calculates allocations using `straight-line`, `SYD (accelerated)`, and `SYD (reverse)` methods over a defined period in months.
+- **Instruction Validation & Closed Selectors**:
+  - **Automatic instructions**: `Main account` and `Allocation months` (12 month checkboxes, selected by default) are constrained to existing dataset values and valid month selections.
+  - **Manual instructions**: `Customer ID` and `Recognition category` are constrained to values derived from existing data, and `Deal number` must follow the `9XXXX` format without duplicating existing deal numbers.
 
-## Expanding the ESLint configuration
+## Getting Started
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Prerequisites
+- Node.js (v18+ recommended)
+- npm
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+### Installation & Local Development
+```bash
+npm install
+npm run dev
