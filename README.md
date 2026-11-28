@@ -26,3 +26,14 @@ An interactive web application built with **React**, **TypeScript**, and **Vite*
 ```bash
 npm install
 npm run dev
+```
+
+### Production Build
+```bash
+npm run build
+```
+
+### Deployment
+The application is configured as a Vite project and deployed via Vercel at https://accounting-allocation-app.vercel.app/, with automatic updates on pushes to the main branch.
+
+
